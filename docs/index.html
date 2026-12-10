@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exploring the predictions in Fetal Brain Super-Resolution QA/QC</title>
+<script src="plotly.min.js"></script><script src="data.js"></script>
+<style>:root{--bg:#f5f0e6;--card:#fffcf6;--ink:#1d1916;--mute:#6f665c;--line:#1d1916;--accent:#1d1916;
+  --font:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;--h1:800 26px/1.1 "Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;--h1-ls:-.02em;--label:500 11px/1.3 "IBM Plex Mono","JetBrains Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;--big:800 25px/1 "Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;--big-ink:#1d1916;
+  --stat-num:800 20px/1.1 "Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;--name:800 20px/1.1 "Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;
+  --head-bg:#f5f0e6;--head-ink:#1d1916;--head-mute:#3d352c;--head-border:4px solid #1d1916;
+  --gap:18px;--r:0;--r-sm:0;--r-badge:0;--shadow:4px 4px 0 #1d1916;--card-border:1.5px solid #1d1916;
+  --stat-gap:0;--stat-bg:transparent;--stat-border:0;--kv-rule:1px solid #e6dfd3;--badge-border:1.5px solid currentColor;
+  --b-ok-bg:transparent;--b-ok:#1d1916;--b-bad-bg:#e2552e;--b-bad:#fffcf6;--b-n-bg:transparent;--b-n:#1d1916;
+  --qc-sp:0;--qc-label-bg:transparent;
+  --pt-ok:#a39b90;--pt-bad:#e2552e;--pt-bad-line:#1d1916;--band:rgba(233,185,73,0.30);--plot-bg:#fffcf6;
+  --font-plot:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;--grid:#efe8dc;--axis:#1d1916;--diag:#8f8578;--ref:#1d1916;}
+
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font)}
+header{background:var(--head-bg);color:var(--head-ink);border-bottom:var(--head-border);padding:16px 24px}
+header h1{font:var(--h1);margin:0;letter-spacing:var(--h1-ls,0)}
+header p{margin:5px 0 0;color:var(--head-mute);font-size:13px;max-width:1150px}
+main{display:grid;grid-template-columns:minmax(330px,1fr) minmax(560px,660px) minmax(330px,1fr);gap:var(--gap);padding:var(--gap) 24px;align-items:start;max-width:1800px;margin:0 auto}
+.card{background:var(--card);border:var(--card-border);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
+.card h2,h3{font:var(--label);text-transform:uppercase;letter-spacing:.09em;color:var(--mute);margin:0 0 10px}
+h3{margin:0 0 4px} h3+table{margin-bottom:12px}
+.stack>.card+.card{margin-top:var(--gap)}
+.seg{display:flex} .seg button{flex:1;font:inherit;cursor:pointer;padding:7px 0;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--accent)} input[type=checkbox]{accent-color:var(--accent)}
+.big{font:var(--big);color:var(--big-ink)} .small{font-size:12px;color:var(--mute)}
+.grp{margin-top:8px} .grp>label{font-weight:600} .grp .subs{display:flex;flex-wrap:wrap;gap:4px 12px;margin:3px 0 0 22px}
+label{cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--stat-gap)}
+.stat{background:var(--stat-bg);border:var(--stat-border);border-radius:var(--r-sm);padding:6px 9px}
+.stat b{display:block;font:var(--stat-num)} .stat span{font-size:11.5px;color:var(--mute)}
+#plot{width:100%;height:640px}
+#detail .empty{color:var(--mute);padding:40px 0;text-align:center}
+#strip{width:100%;border-radius:var(--r-sm);background:#000;display:block}
+.dhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.dhead .name{font:var(--name)} .toggle{font-size:12px;color:var(--mute)}
+.cols{display:grid;grid-template-columns:1fr;gap:0 18px;margin-top:12px} @media (min-width:1900px){.cols{grid-template-columns:1fr 1fr}}
+.kv{width:100%;border-collapse:collapse} .kv td{padding:3px 0;vertical-align:top;border-bottom:var(--kv-rule)}
+.kv td:first-child{color:var(--mute);padding-right:10px;white-space:nowrap}
+.badge{display:inline-block;border-radius:var(--r-badge);padding:1px 9px;font-size:12.5px;font-weight:600;border:var(--badge-border)}
+.ok{background:var(--b-ok-bg);color:var(--b-ok)} .bad{background:var(--b-bad-bg);color:var(--b-bad)} .neutral{background:var(--b-n-bg);color:var(--b-n)}
+table.qc{width:100%;border-collapse:separate;border-spacing:0 var(--qc-sp);font-size:12.5px}
+table.qc td{padding:3px 8px;background:var(--qc-label-bg)} table.qc td:first-child{border-radius:var(--r-sm) 0 0 var(--r-sm)}
+.den{opacity:.55;font-size:10.5px;margin-left:1px} table.qc td.q{text-align:right;padding-right:10px;width:70px;border-radius:0 var(--r-sm) var(--r-sm) 0;font-variant-numeric:tabular-nums;color:#222}
+.pin{font-size:11.5px;color:var(--accent)}
+
+.seg{border:1.5px solid var(--ink)} .seg button{background:none;border:0;font-weight:600}
+  .seg button+button{border-left:1.5px solid var(--ink)} .seg button.on{background:var(--ink);color:#fffcf6}
+  .stats{border:1.5px solid var(--ink)} .stat{border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink)}
+  .stat:nth-child(3n){border-right:0} .stat:nth-last-child(-n+3){border-bottom:0}
+  table.qc td{border-bottom:1px solid #e6dfd3} .bad{border-color:#e2552e}header h1::before{content:"";display:inline-block;width:14px;height:14px;background:#e2552e;margin-right:12px;vertical-align:1px}</style></head><body>
+<header><h1>Exploring the predictions in Fetal Brain Super-Resolution QA/QC</h1>
+<p>Each dot represents a test subject. Gray = correct accept/reject prediction, Red = incorrect. Crosses are points referred for manual review. Hover a point to inspect the volume, or click to pin it.</p></header>
+<main>
+<div class="stack">
+ <div class="card"><h2>Model</h2><div class="seg" id="model"></div></div>
+ <div class="card"><h2>Referral budget</h2>
+  <div class="big" id="rate"></div><div class="small">of cases referred by the model</div>
+  <input type="range" id="r" min="0" max="0.5" step="0.005" value="0.1">
+  <div class="small" id="thr"></div></div>
+ <div class="card"><h2>Settings</h2><div id="settings"></div></div>
+ <div class="card"><h2>Cases displayed</h2><div class="stats" id="stats"></div></div>
+</div>
+<div class="card" style="padding:8px"><div id="plot"></div></div>
+<div class="card" id="detail"><div class="empty">Hover a point to see the volume</div></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const V = (() => { const c = getComputedStyle(document.documentElement), g = n => c.getPropertyValue("--" + n).trim();
+  return {ok: g("pt-ok"), bad: g("pt-bad"), badline: g("pt-bad-line"), band: g("band"), bg: g("plot-bg"), font: g("font-plot"),
+          ink: g("ink"), grid: g("grid"), axis: g("axis"), diag: g("diag"), ref: g("ref")}; })();
+const GRAY = V.ok, RED = V.bad, BAND = V.band;
+let M = Object.keys(DATA.models)[0], pinned = null, last = null;
+const shown = new Set();
+
+// ----- model switch -----
+for (const [k, v] of Object.entries(DATA.models)) {
+  const b = document.createElement("button"); b.textContent = v.label; b.dataset.k = k;
+  b.onclick = () => { M = k; document.querySelectorAll("#model button").forEach(x => x.classList.toggle("on", x.dataset.k === M)); draw(); };
+  $("model").appendChild(b);
+}
+document.querySelector("#model button").classList.add("on");
+
+// ----- settings: group toggles + individual boxes -----
+const groups = [...new Set(DATA.settings.map(s => s.group))];
+groups.forEach(g => {
+  const div = document.createElement("div"); div.className = "grp";
+  div.innerHTML = `<label><input type="checkbox" class="gbox" data-g="${g}"> ${g}</label><div class="subs"></div>`;
+  DATA.settings.forEach((s, i) => { if (s.group === g) div.querySelector(".subs").insertAdjacentHTML("beforeend",
+    `<label><input type="checkbox" class="set" data-i="${i}" data-g="${g}"> ${s.short}</label>`); });
+  $("settings").appendChild(div);
+});
+const boxes = [...document.querySelectorAll(".set")], gboxes = [...document.querySelectorAll(".gbox")];
+function syncGroups() { gboxes.forEach(gb => { const sub = boxes.filter(b => b.dataset.g === gb.dataset.g);
+  const n = sub.filter(b => b.checked).length; gb.checked = n === sub.length; gb.indeterminate = n > 0 && n < sub.length; });
+  shown.clear(); boxes.forEach(b => b.checked && shown.add(+b.dataset.i)); }
+gboxes.forEach(gb => gb.onchange = () => { boxes.filter(b => b.dataset.g === gb.dataset.g).forEach(b => b.checked = gb.checked); syncGroups(); draw(); });
+boxes.forEach(b => b.onchange = () => { syncGroups(); draw(); });
+boxes.forEach(b => b.checked = b.dataset.g === "ID"); syncGroups();
+
+// ----- referral: band OR model uncertainty; the budget is the share of displayed cases referred by either -----
+// The k most central cases (|p - 0.5|) and the k most uncertain are referred; k is chosen so that their union is as
+// close as possible to the budget. Thresholds are midpoints between consecutive sorted values.
+function thresholds() {
+  const r = +$("r").value, rows = DATA.models[M].rows.filter(x => shown.has(x[0])), n = rows.length;
+  const T = Math.round(r * n);
+  if (!n || T <= 0) return {c: 0, t: Infinity};
+  if (T >= n) return {c: Infinity, t: -Infinity};
+  const b = rows.map(x => Math.abs(x[2] - 0.5)), u = rows.map(x => x[4]);
+  const ib = [...b.keys()].sort((i, j) => b[i] - b[j]), iu = [...u.keys()].sort((i, j) => u[j] - u[i]);
+  const rb = [], ru = []; ib.forEach((i, k) => rb[i] = k); iu.forEach((i, k) => ru[i] = k);
+  const m = rb.map((x, i) => Math.min(x, ru[i])).sort((a, c) => a - c);   // case referred at level k iff m < k
+  const count = k => m.filter(x => x < k).length;
+  const k1 = m[T], k2 = m[T - 1] + 1, k = Math.abs(count(k1) - T) <= Math.abs(count(k2) - T) ? k1 : k2;
+  if (k <= 0) return {c: 0, t: Infinity};
+  if (k >= n) return {c: Infinity, t: -Infinity};
+  return {c: (b[ib[k - 1]] + b[ib[k]]) / 2, t: (u[iu[k - 1]] + u[iu[k]]) / 2};
+}
+const who = (row, th) => { const b = Math.abs(row[2] - 0.5) < th.c, u = row[4] > th.t;
+  return b && u ? "Both" : b ? "Band" : u ? DATA.models[M].unc : null; };
+
+// ----- plot -----
+function draw() {
+  const th = thresholds(), unc = DATA.models[M].unc;
+  $("rate").textContent = (100 * +$("r").value).toFixed(1) + "%";
+  $("thr").innerHTML = `Band |p&minus;0.5| &lt; ${isFinite(th.c) ? th.c.toFixed(3) : "&ndash;"} &nbsp;&middot;&nbsp; ${unc} &gt; ${isFinite(th.t) ? th.t.toPrecision(3) : "&ndash;"}`;
+  const tr = {0: {x: [], y: [], s: [], cd: []}, 1: {x: [], y: [], s: [], cd: []}};
+  let n = 0, nw = 0, nr = 0, k = 0;
+  DATA.models[M].rows.forEach(r => { if (!shown.has(r[0])) return;
+    const w = who(r, th), T = tr[r[5]];
+    T.x.push(r[2]); T.y.push(r[3]); T.s.push(w ? "x" : "circle"); T.cd.push(r);
+    n++; nw += r[5]; nr += !!w; k += r[5] && !!w; });
+  const mk = (T, col, name) => ({x: T.x, y: T.y, customdata: T.cd, name, type: "scatter", mode: "markers", showlegend: false,
+    hovertemplate: "p = %{x:.3f}<br>y = %{y:.3f}<extra></extra>",
+    marker: {color: col, symbol: T.s, size: T.s.map(s => s === "x" ? 9 : 6.5), opacity: col === GRAY ? 0.7 : 0.95,
+             line: {color: col === RED ? V.badline : col, width: col === RED ? 0.6 : 0}}});
+  const L = [-0.02, 1.02], dash = c => ({dash: "dash", width: 1, color: c});
+  const leg = (name, marker) => ({x: [null], y: [null], mode: "markers", type: "scatter", name, marker});
+  Plotly.react("plot", [mk(tr[0], GRAY, "Correct"), mk(tr[1], RED, "Incorrect"),
+    leg("Correct", {color: GRAY, size: 7}), leg("Incorrect", {color: RED, size: 7, line: {color: V.badline, width: 0.6}}),
+    {x: [null], y: [null], mode: "markers", type: "scatter", name: "Referred", marker: {symbol: "x", size: 9, color: V.ref}},
+    {x: [null], y: [null], mode: "markers", type: "scatter", name: "Referral band", marker: {symbol: "square", size: 14, color: BAND}}],
+   {margin: {l: 56, r: 12, t: 14, b: 86}, hovermode: "closest", plot_bgcolor: V.bg, paper_bgcolor: V.bg,
+    font: {family: V.font, size: 13, color: V.ink},
+    shapes: [{type: "rect", x0: 0.5 - Math.min(th.c, 0.6), x1: 0.5 + Math.min(th.c, 0.6), y0: L[0], y1: L[1], line: {width: 0}, fillcolor: BAND, layer: "below"},
+             {type: "line", x0: 0, x1: 1, y0: 0, y1: 1, line: {dash: "dot", width: 1.2, color: V.diag}, layer: "below"},
+             {type: "line", x0: 0.5, x1: 0.5, y0: L[0], y1: L[1], line: dash(V.ref)},
+             {type: "line", x0: L[0], x1: L[1], y0: 0.5, y1: 0.5, line: dash(V.ref)}],
+    xaxis: {title: {text: "Predicted score p"}, range: L, gridcolor: V.grid, zeroline: false, ticks: "outside", linecolor: V.axis, mirror: true},
+    yaxis: {title: {text: "Ground truth y (manual rating, 0-1)"}, range: L, gridcolor: V.grid, zeroline: false, ticks: "outside",
+            linecolor: V.axis, mirror: true, scaleanchor: "x"},
+    legend: {orientation: "h", x: 0.5, xanchor: "center", y: -0.11, yanchor: "top"}}, {displaylogo: false, responsive: true});
+  const pct = (a, b) => b ? (100 * a / b).toFixed(1) + "%" : "&ndash;";
+  $("stats").innerHTML = [[n, "cases"], [n - nw, `correct (${pct(n - nw, n)})`], [nr, `referred (${pct(nr, n)})`],
+    [`${k}/${nw}`, "incorrect referred"], [nw ? (k / nw).toFixed(2) : "&ndash;", "referral recall"],
+    [nr ? (k / nr).toFixed(2) : "&ndash;", "referral precision"]].map(([a, b]) => `<div class="stat"><b>${a}</b><span>${b}</span></div>`).join("");
+  // keep the displayed / pinned case when the model changes: same setting + volume in the current model's rows
+  const same = r => r && (DATA.models[M].rows.find(x => x[0] === r[0] && x[1] === r[1]) || r);
+  if (pinned) pinned = same(pinned);
+  if (last) show(same(last));
+}
+
+// ----- detail card -----
+const decision = v => v > 0.5 ? "Accept" : "Reject";
+function show(r) {
+  last = r;
+  const v = DATA.vols[r[1]], s = DATA.settings[r[0]], unc = DATA.models[M].unc, w = who(r, thresholds());
+  const segOn = !document.getElementById("segon") || document.getElementById("segon").checked;
+  const kv = rows => `<table class="kv">${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>`;
+  $("detail").innerHTML = `
+   <div class="dhead"><span class="name">${v.name}</span>
+    <span><span class="pin">${pinned ? "pinned &middot; click a point to unpin" : ""}</span>
+    <label class="toggle"><input type="checkbox" id="segon" ${segOn ? "checked" : ""}> segmentation</label></span></div>
+   <img id="strip" src="thumbs/${v.name}${segOn ? "_seg" : ""}.jpg" alt="axial, coronal, sagittal">
+   <div class="cols"><div>
+     <h3>Metadata</h3>${kv([["Setting", s.long], ["GA", v.ga === null ? "n/a" : v.ga + " weeks"], s.group === "Leave-one-SRR-out" ? ["Site", v.site] : s.group === "Leave-one-site-out" ? ["SRR", v.rec]
+        : ["Site (SRR)", `${v.site} (${v.rec})`]])}
+     <h3>Prediction</h3>${kv([
+       ["Manual QC/QA", `<span class="badge neutral">${decision(r[3])}</span> (<i>y</i> = ${r[3].toFixed(2)})`],
+       ["Predicted QC/QA", `<span class="badge ${r[5] ? "bad" : "ok"}">${decision(r[2])}</span> (<i>p</i> = ${r[2].toFixed(2)})`],
+       ["Referred", w ? `Yes (${w})` : "No"], [`${unc} uncertainty`, r[4].toPrecision(3)]])}
+    </div><div><h3>Manual rating</h3>${v.qc}</div></div>`;
+  $("segon").onchange = () => show(last);
+}
+function bind() {
+  const el = $("plot");
+  el.on("plotly_hover", ev => { const p = ev.points[0]; if (!pinned && p.customdata) show(p.customdata); });
+  el.on("plotly_click", ev => { const p = ev.points[0]; if (!p.customdata) return; pinned = pinned ? null : p.customdata; show(p.customdata); });
+}
+$("r").oninput = draw;
+draw(); bind();
+// open a case from the URL: index.html#sub-XXXXX (first matching point among the shown settings)
+function fromHash() { const n = decodeURIComponent(location.hash.slice(1)); if (!n) return;
+  const vi = DATA.vols.findIndex(v => v.name === n); if (vi < 0) return;
+  const rows = DATA.models[M].rows.filter(r => r[1] === vi);
+  const r = rows.find(r => shown.has(r[0])) || rows[0]; if (r) { pinned = r; show(r); } }
+window.addEventListener("hashchange", fromHash); fromHash();
+</script></body></html>

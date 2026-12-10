@@ -37,13 +37,13 @@ label{cursor:pointer}
 .dhead .name{font:var(--name)} .toggle{font-size:12px;color:var(--mute)}
 .cols{display:grid;grid-template-columns:1fr;gap:0 18px;margin-top:12px} @media (min-width:1900px){.cols{grid-template-columns:1fr 1fr}}
 .kv{width:100%;border-collapse:collapse} .kv td{padding:3px 0;vertical-align:top;border-bottom:var(--kv-rule)}
-.kv td:first-child{color:var(--mute);padding-right:10px;white-space:nowrap}
+.kv{table-layout:fixed} .kv td:first-child{color:var(--mute);padding-right:10px;white-space:nowrap;width:42%}
 .badge{display:inline-block;border-radius:var(--r-badge);padding:1px 9px;font-size:12.5px;font-weight:600;border:var(--badge-border)}
 .ok{background:var(--b-ok-bg);color:var(--b-ok)} .bad{background:var(--b-bad-bg);color:var(--b-bad)} .neutral{background:var(--b-n-bg);color:var(--b-n)}
 table.qc{width:100%;border-collapse:separate;border-spacing:0 var(--qc-sp);font-size:12.5px}
 table.qc td{padding:3px 8px;background:var(--qc-label-bg)} table.qc td:first-child{border-radius:var(--r-sm) 0 0 var(--r-sm)}
 .den{opacity:.55;font-size:10.5px;margin-left:1px} table.qc td.q{text-align:right;padding-right:10px;width:70px;border-radius:0 var(--r-sm) var(--r-sm) 0;font-variant-numeric:tabular-nums;color:#222}
-.pin{font-size:11.5px;color:var(--accent)}
+.pin{font-size:11.5px;color:var(--accent)} .kv .sub{font-size:12.5px;color:var(--mute);display:inline-block;margin-top:2px}
 
 .seg{border:1.5px solid var(--ink)} .seg button{background:none;border:0;font-weight:600}
   .seg button+button{border-left:1.5px solid var(--ink)} .seg button.on{background:var(--ink);color:#fffcf6}
@@ -177,8 +177,8 @@ function show(r) {
      <h3>Metadata</h3>${kv([["Setting", s.long], ["GA", v.ga === null ? "n/a" : v.ga + " weeks"], s.group === "Leave-one-SRR-out" ? ["Site", v.site] : s.group === "Leave-one-site-out" ? ["SRR", v.rec]
         : ["Site (SRR)", `${v.site} (${v.rec})`]])}
      <h3>Prediction</h3>${kv([
-       ["Manual QC/QA", `<span class="badge neutral">${decision(r[3])}</span> (<i>y</i> = ${r[3].toFixed(2)})`],
-       ["Predicted QC/QA", `<span class="badge ${r[5] ? "bad" : "ok"}">${decision(r[2])}</span> (<i>p</i> = ${r[2].toFixed(2)})`],
+       ["Manual QC/QA", `<span class="badge neutral">${decision(r[3])}</span><br><span class="sub">(<i>y</i> = ${r[3].toFixed(2)})</span>`],
+       ["Predicted QC/QA", `<span class="badge ${r[5] ? "bad" : "ok"}">${decision(r[2])}</span><br><span class="sub">(<i>p</i> = ${r[2].toFixed(2)})</span>`],
        ["Referred", w ? `Yes (${w})` : "No"], [`${unc} uncertainty`, r[4].toPrecision(3)]])}
     </div><div><h3>Manual rating</h3>${v.qc}</div></div>`;
   $("segon").onchange = () => show(last);

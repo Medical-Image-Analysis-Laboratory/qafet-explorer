@@ -51,10 +51,12 @@ table.qc td{padding:3px 8px;background:var(--qc-label-bg)} table.qc td:first-chi
   .stat:nth-child(3n){border-right:0} .stat:nth-last-child(-n+3){border-bottom:0}
   table.qc td{border-bottom:1px solid #e6dfd3} .bad{border-color:#e2552e}header h1::before{content:"";display:inline-block;width:14px;height:14px;background:#e2552e;margin-right:12px;vertical-align:1px}</style></head><body>
 <header><h1>Exploring the predictions in Fetal Brain Super-Resolution QA/QC</h1>
-<p>Each dot represents a test subject. Gray = correct accept/reject prediction, Red = incorrect. Crosses are points referred for manual review. Hover a point to inspect the volume, or click to pin it.</p></header>
+<p>Each dot represents a test subject. Gray = correct accept/reject prediction, Red = incorrect. Scale: warped score (0-1, the training target) or rating (0-4, the manual rating scale). Crosses are points referred for manual review. Hover a point to inspect the volume, or click to pin it.</p></header>
 <main>
 <div class="stack">
  <div class="card"><h2>Model</h2><div class="seg" id="model"></div></div>
+ <div class="card"><h2>Scale</h2><div class="seg" id="space"></div>
+  <div class="small" id="spacenote" style="margin-top:6px"></div></div>
  <div class="card"><h2>Referral budget</h2>
   <div class="big" id="rate"></div><div class="small">of cases referred by the model</div>
   <input type="range" id="r" min="0" max="0.5" step="0.005" value="0.1">
@@ -71,7 +73,22 @@ const V = (() => { const c = getComputedStyle(document.documentElement), g = n =
   return {ok: g("pt-ok"), bad: g("pt-bad"), badline: g("pt-bad-line"), band: g("band"), bg: g("plot-bg"), font: g("font-plot"),
           ink: g("ink"), grid: g("grid"), axis: g("axis"), diag: g("diag"), ref: g("ref")}; })();
 const GRAY = V.ok, RED = V.bad, BAND = V.band;
-let M = Object.keys(DATA.models)[0], pinned = null, last = null;
+let M = Object.keys(DATA.models)[0], pinned = null, last = null, SP = DATA.space || "warped";
+// inverse of the QAFet label warping: score p in [0, 1] -> rating in [0, 4] (slopes 6 below / 3 above the threshold 1)
+const invW = p => { p = Math.min(Math.max(p, 1e-6), 1 - 1e-6);
+  return Math.min(Math.max(1 + Math.log(p / (1 - p)) / (p < 0.5 ? 6 : 3), 0), 4); };
+const RAW = () => SP === "raw";
+const X = r => RAW() ? invW(r[2]) : r[2], Y = r => RAW() ? DATA.vols[r[1]].raw : r[3];
+const NOTES = {warped: "x: predicted score p; y: manual rating mapped to the warped 0-1 target (pass if > 0.5).",
+               raw: "x: prediction mapped back to the 0-4 rating scale (r&#770;); y: manual rating r (pass if > 1). Same accept/reject calls and referrals."};
+for (const [k, lab] of [["warped", "Warped (0-1)"], ["raw", "Rating (0-4)"]]) {
+  const b = document.createElement("button"); b.textContent = lab; b.dataset.k = k;
+  b.onclick = () => { SP = k; document.querySelectorAll("#space button").forEach(x => x.classList.toggle("on", x.dataset.k === SP));
+    $("spacenote").innerHTML = NOTES[SP]; draw(); };
+  $("space").appendChild(b);
+}
+document.querySelectorAll("#space button").forEach(x => x.classList.toggle("on", x.dataset.k === SP));
+$("spacenote").innerHTML = NOTES[SP];
 const shown = new Set();
 
 // ----- model switch -----
@@ -124,18 +141,22 @@ const who = (row, th) => { const b = Math.abs(row[2] - 0.5) < th.c, u = row[4] >
 function draw() {
   const th = thresholds(), unc = DATA.models[M].unc;
   $("rate").textContent = (100 * +$("r").value).toFixed(1) + "%";
-  $("thr").innerHTML = `Band |p&minus;0.5| &lt; ${isFinite(th.c) ? th.c.toFixed(3) : "&ndash;"} &nbsp;&middot;&nbsp; ${unc} &gt; ${isFinite(th.t) ? th.t.toPrecision(3) : "&ndash;"}`;
+  const bandTxt = !isFinite(th.c) ? "&ndash;" : RAW() ? `r&#770; in [${invW(0.5 - th.c).toFixed(2)}, ${invW(0.5 + th.c).toFixed(2)}]`
+    : `|p&minus;0.5| &lt; ${th.c.toFixed(3)}`;
+  $("thr").innerHTML = `Band ${bandTxt} &nbsp;&middot;&nbsp; ${unc} &gt; ${isFinite(th.t) ? th.t.toPrecision(3) : "&ndash;"}`;
   const tr = {0: {x: [], y: [], s: [], cd: []}, 1: {x: [], y: [], s: [], cd: []}};
   let n = 0, nw = 0, nr = 0, k = 0;
   DATA.models[M].rows.forEach(r => { if (!shown.has(r[0])) return;
     const w = who(r, th), T = tr[r[5]];
-    T.x.push(r[2]); T.y.push(r[3]); T.s.push(w ? "x" : "circle"); T.cd.push(r);
+    T.x.push(X(r)); T.y.push(Y(r)); T.s.push(w ? "x" : "circle"); T.cd.push(r);
     n++; nw += r[5]; nr += !!w; k += r[5] && !!w; });
   const mk = (T, col, name) => ({x: T.x, y: T.y, customdata: T.cd, name, type: "scatter", mode: "markers", showlegend: false,
-    hovertemplate: "p = %{x:.3f}<br>y = %{y:.3f}<extra></extra>",
+    hovertemplate: RAW() ? "r&#770; = %{x:.2f}<br>r = %{y:.2f}<extra></extra>" : "p = %{x:.3f}<br>y = %{y:.3f}<extra></extra>",
     marker: {color: col, symbol: T.s, size: T.s.map(s => s === "x" ? 9 : 6.5), opacity: col === GRAY ? 0.7 : 0.95,
              line: {color: col === RED ? V.badline : col, width: col === RED ? 0.6 : 0}}});
-  const L = [-0.02, 1.02], dash = c => ({dash: "dash", width: 1, color: c});
+  const L = RAW() ? [-0.08, 4.08] : [-0.02, 1.02], hi = RAW() ? 4 : 1, thr = RAW() ? 1 : 0.5;
+  const bx = RAW() ? [invW(0.5 - Math.min(th.c, 0.6)), invW(0.5 + Math.min(th.c, 0.6))] : [0.5 - Math.min(th.c, 0.6), 0.5 + Math.min(th.c, 0.6)];
+  const dash = c => ({dash: "dash", width: 1, color: c});
   const leg = (name, marker) => ({x: [null], y: [null], mode: "markers", type: "scatter", name, marker});
   Plotly.react("plot", [mk(tr[0], GRAY, "Correct"), mk(tr[1], RED, "Incorrect"),
     leg("Correct", {color: GRAY, size: 7}), leg("Incorrect", {color: RED, size: 7, line: {color: V.badline, width: 0.6}}),
@@ -143,12 +164,12 @@ function draw() {
     {x: [null], y: [null], mode: "markers", type: "scatter", name: "Referral band", marker: {symbol: "square", size: 14, color: BAND}}],
    {margin: {l: 56, r: 12, t: 14, b: 86}, hovermode: "closest", plot_bgcolor: V.bg, paper_bgcolor: V.bg,
     font: {family: V.font, size: 13, color: V.ink},
-    shapes: [{type: "rect", x0: 0.5 - Math.min(th.c, 0.6), x1: 0.5 + Math.min(th.c, 0.6), y0: L[0], y1: L[1], line: {width: 0}, fillcolor: BAND, layer: "below"},
-             {type: "line", x0: 0, x1: 1, y0: 0, y1: 1, line: {dash: "dot", width: 1.2, color: V.diag}, layer: "below"},
-             {type: "line", x0: 0.5, x1: 0.5, y0: L[0], y1: L[1], line: dash(V.ref)},
-             {type: "line", x0: L[0], x1: L[1], y0: 0.5, y1: 0.5, line: dash(V.ref)}],
-    xaxis: {title: {text: "Predicted score p"}, range: L, gridcolor: V.grid, zeroline: false, ticks: "outside", linecolor: V.axis, mirror: true},
-    yaxis: {title: {text: "Ground truth y (manual rating, 0-1)"}, range: L, gridcolor: V.grid, zeroline: false, ticks: "outside",
+    shapes: [{type: "rect", x0: bx[0], x1: bx[1], y0: L[0], y1: L[1], line: {width: 0}, fillcolor: BAND, layer: "below"},
+             {type: "line", x0: 0, x1: hi, y0: 0, y1: hi, line: {dash: "dot", width: 1.2, color: V.diag}, layer: "below"},
+             {type: "line", x0: thr, x1: thr, y0: L[0], y1: L[1], line: dash(V.ref)},
+             {type: "line", x0: L[0], x1: L[1], y0: thr, y1: thr, line: dash(V.ref)}],
+    xaxis: {title: {text: RAW() ? "Predicted rating r&#770; (0-4)" : "Predicted score p"}, range: L, gridcolor: V.grid, zeroline: false, ticks: "outside", linecolor: V.axis, mirror: true},
+    yaxis: {title: {text: RAW() ? "Ground truth r (manual rating, 0-4)" : "Ground truth y (manual rating, 0-1)"}, range: L, gridcolor: V.grid, zeroline: false, ticks: "outside",
             linecolor: V.axis, mirror: true, scaleanchor: "x"},
     legend: {orientation: "h", x: 0.5, xanchor: "center", y: -0.11, yanchor: "top"}}, {displaylogo: false, responsive: true});
   const pct = (a, b) => b ? (100 * a / b).toFixed(1) + "%" : "&ndash;";
@@ -186,10 +207,10 @@ function show(r) {
      <h3>Metadata</h3>${kv([["Setting", s.long], ["GA", v.ga === null ? "n/a" : v.ga + " weeks"], s.group === "Leave-one-SRR-out" ? ["Site", v.site] : s.group === "Leave-one-site-out" ? ["SRR", v.rec]
         : ["Site (SRR)", `${v.site} (${v.rec})`]])}
      <h3>Prediction</h3>${kv([
-       ["Manual QC/QA", `<span class="badge neutral">${decision(r[3])}</span><br><span class="sub">(<i>y</i> = ${r[3].toFixed(2)})</span>`],
-       ["Predicted QC/QA", `<span class="badge ${r[5] ? "bad" : "ok"}">${decision(r[2])}</span><br><span class="sub">(<i>p</i> = ${r[2].toFixed(2)})</span>`],
+       ["Manual QC/QA", `<span class="badge neutral">${decision(r[3])}</span><br><span class="sub">(${RAW() ? "<i>r</i>" : "<i>y</i>"} = ${Y(r).toFixed(2)})</span>`],
+       ["Predicted QC/QA", `<span class="badge ${r[5] ? "bad" : "ok"}">${decision(r[2])}</span><br><span class="sub">(${RAW() ? "<i>r&#770;</i>" : "<i>p</i>"} = ${X(r).toFixed(2)})</span>`],
        ["Referred", w ? `Yes (${w})` : "No"], [`${unc} uncertainty`, `${r[4].toPrecision(3)}<br><span class="sub">(${centile(r[4])} centile of ID cases)</span>`]])}
-    </div><div><h3>Manual rating</h3>${v.qc}</div></div>`;
+    </div><div><h3>Manual rating</h3>${RAW() ? v.qc_raw : v.qc}</div></div>`;
   $("segon").onchange = () => show(last);
 }
 function bind() {
